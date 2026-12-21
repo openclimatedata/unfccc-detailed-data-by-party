@@ -9,10 +9,7 @@
     {
       "name": "Gieseke, Robert",
       "orcid": "0000-0002-1236-5109"
-    },
-    {
-      "name": "Johannes G\u00fctschow",
-      "orcid": "0000-0001-9944-3685"
-    }   
-  ]
+    }
+  ],
+  "license": "cc-by-4.0"
 }
