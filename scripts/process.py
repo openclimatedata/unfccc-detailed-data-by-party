@@ -1,114 +1,135 @@
-#!/usr/env/bin python3
+# /// script
+# requires-python = ">=3.14"
+# dependencies = [
+#     "openpyxl>=3.1.5",
+#     "pandas>=3.1.2",
+# ]
+# ///
 
-import glob
-import json
-import os
+
+import re
+import warnings
+from pathlib import Path
 
 import pandas as pd
+from options import categories_annex_one, parties_annex_one, species
 
-from mappings import units, no_data
-
-
-path = os.path.dirname(os.path.realpath(__file__))
-archivepath = os.path.join(path, "../archive")
-datapath = os.path.join(path, "../data")
+ROOT = Path(__file__).parents[1]
 
 
-metadata = ["Party", "Category", "Gas", "Unit"]
-csv_paths = {
-    "annex-one": os.path.join(datapath, "detailed-data-by-country-annex-one.csv"),
-    "non-annex-one": os.path.join(
-        datapath, "detailed-data-by-country-non-annex-one.csv"
-    ),
-}
+def sort_ghg_files(paths: list[Path]) -> list[Path]:
+    """Sorts path objects by filename:
 
-for group in ["annex-one", "non-annex-one"]:
-    files = glob.glob(os.path.join(archivepath, group, "*.json"))
-    data = []
-    print(group, len(files), " JSON files")
-    for filename in files:
-        basename = os.path.splitext(os.path.basename(filename))[0]
-        print(group, basename)
-        parent_category, _, gas = basename.split("___")
-        table = json.load(open(filename))
-        index = {i["id"]: i["name"] for i in table["columns"]}
+    1. 'Totals' / 'Total GHGs' first
+    2. Alphanumeric hierarchical codes (e.g., 1.A.ii, 2.B),
+       'Information Item' after 1.C
+    3. Memo items
+    4. Any remaining non-matching items
+    """
 
-        # Skip empty category/gas combinations.
-        if len(table["columns"]) > 0:
-            # Shorten e.g. "Last Inventory Year (2016)" to just the year
-            index_keys = list(index.keys())
-            index[index_keys[-1]] = index[index_keys[-1]][-5:-1]
+    def sort_key(path: Path) -> tuple:
+        s = path.stem.strip().split(" - ", maxsplit=1)[1]
 
-            parties = table["data"]
-            for party in parties:
-                name = party["name"]
-                rows = party["rows"]
-                for row in rows:
+        # 1. "Totals" / "Total GHGs" come first (group 0)
+        if s.startswith("Totals"):
+            return (0, (), s)
 
-                    values = {}
-                    values["Party"] = name
-                    values["Parent Category"] = parent_category.replace("_-_", "/")
-                    values["Category"] = (
-                        row["name"].replace("  ", " ").replace("_-_", "/")
-                    )
-                    values["Gas"] = gas
-                    if row["unitId"] is not None:
-                        unit = units[row["unitId"]]
-                    else:
-                        unit = None
+        if s.startswith("Total GHG emissions"):
+            return (1, (), s)
 
-                    values["Unit"] = unit
-                    for cell in row["cells"]:
-                        if "numberValue" in cell:
-                            values[index[cell["column"]]] = cell["numberValue"]
-                        else:
-                            values[index[cell["column"]]] = None
+        if s.startswith("Information item"):
+            info_tokens = ((0, 1, ""), (1, 0, "C"), (2, 0, ""))
+            return (2, info_tokens, s)
 
-                    data.append(values)
+        # Prefixes (e.g., 1.A.ii, 2.B)
+        match = re.match(
+            r"^([0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)(?:\.(?=\s|$)|\s|$)\s*(.*)", s
+        )
+        if match:
+            prefix, rest = match.groups()
+            tokens = []
+            for part in prefix.split("."):
+                if part.isdigit():
+                    tokens.append((0, int(part), ""))
+                else:
+                    tokens.append((1, 0, part))
+            return (2, tuple(tokens), rest)
 
-    df = pd.DataFrame(data)
+        if s.startswith("Memo Items"):
+            return (3, (), s)
 
-    filtered = df.set_index(["Party", "Parent Category", "Category", "Gas", "Unit"])
-    filtered = filtered.dropna(how="all").reset_index()
-    filtered = (
-        filtered.drop_duplicates()
-        .set_index(["Party", "Parent Category", "Category", "Gas", "Unit"])
-        .sort_index()
-    )
+        # Fallback
+        return (4, (), s)
 
-    
+    return sorted(paths, key=sort_key)
 
-    filtered = filtered.reset_index()
-    if "Base year" in filtered.columns:  # Annex-One
-        meta = [
-            "Party",
-            "Parent Category",
-            "Category",
-            "Gas",
-            "Unit",
-            "Base year",
-            ]
-    else:
-        meta = [
-            "Party",
-            "Parent Category",
-            "Category",
-            "Gas",
-            "Unit",
-        ]    
-    
-    year_cols = list(set(filtered.columns) - set(meta))
-    year_cols.sort()
-    ordered = meta + year_cols
 
- 
-    filtered = filtered[ordered]
+df_parties = []
+for party in parties_annex_one:
+    print(party)
+    dfs = []
+    for specie in species:
+        print(specie)
+        files = sorted((ROOT / f"archive/annex-one/{party}").glob(f"* - {specie}.xlsx"))
 
-    print("=> ", csv_paths[group])
-    party_names = filtered["Party"].unique()
+        categories_annex_one = [
+            re.sub(r"^\.+", "", cat) for cat in categories_annex_one
+        ]
 
-    # Check if countries with no data (listed with attribute "noData" set
-    # to 'true' in `parties.json`) have no data.
-    assert set(party_names).isdisjoint(set(no_data))
+        for f in sort_ghg_files(files):
+            # print(f.name)
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore",
+                    category=UserWarning,
+                    module=re.escape("openpyxl.styles.stylesheet"),
+                )
+                df_category = pd.read_excel(
+                    f, header=0, skiprows=[1], keep_default_na=False
+                )
+            df_category = df_category.rename(columns={"slot_label": "Category"})
 
-    filtered.to_csv(csv_paths[group], index=False, float_format = '%g')
+            if specie in ["CO₂", "CH₄", "N₂O", "NF₃", "SF₆"]:
+                assert "unitto is kt\n" in df_category.Category.iloc[-1]
+                unit = "kt"
+            else:
+                assert "unitto is kt CO₂ equivalent" in df_category.Category.iloc[-1]
+                unit = "kt CO₂ equivalent"
+
+            # Parent category
+            match = re.search(
+                r"display_label_unique is (.*)", df_category.Category.iloc[-1]
+            )
+
+            # print(df_category)
+            mask = (df_category == "").all(axis=1)
+
+            if mask.any():
+                df_category = df_category.iloc[: mask.to_numpy().argmax()]
+
+            df_category["Party"] = party
+            df_category["Gas"] = specie
+            df_category["Unit"] = unit
+
+            if match:
+                # Strip leading dots from category name
+                df_category["Parent Category"] = re.sub(r"^\.+", "", match.group(1))
+
+            dfs.append(df_category)
+
+    df = pd.concat(dfs, ignore_index=True)
+    df = df.drop_duplicates(subset=df.columns.difference(["Parent Category"]))
+
+    print(df)
+    # print(list(df.Category.values))
+    df_parties.append(df)
+
+output_dir = ROOT / "data"
+output_dir.mkdir(parents=True, exist_ok=True)
+
+df_parties = pd.concat(df_parties)
+df_parties = df_parties.set_index(
+    ["Party", "Parent Category", "Category", "Gas", "Unit"]
+)
+
+df_parties.to_csv(output_dir / "detailed-data-by-country-annex-one.csv")
