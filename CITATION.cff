@@ -8,3 +8,8 @@ title: "UNFCCC Emissions data from the Detailed Data By Party interface"
 version: 2026-12-23
 date-released: 2026-12-23
 url: "https://github.com/openclimatedata/unfccc-detailed-data-by-party"
+license: "CC-BY-4.0"
+keywords:
+- climate change
+- emissions
+- unfccc
