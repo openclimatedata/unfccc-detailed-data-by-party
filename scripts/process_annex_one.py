@@ -12,7 +12,7 @@ import warnings
 from pathlib import Path
 
 import pandas as pd
-from options import categories_annex_one, parties_annex_one, species
+from options import categories_annex_one, parties_annex_one, species_annex_one
 
 ROOT = Path(__file__).parents[1]
 
@@ -68,7 +68,7 @@ df_parties = []
 for party in parties_annex_one:
     print(party)
     dfs = []
-    for specie in species:
+    for specie in species_annex_one:
         print(specie)
         files = sorted((ROOT / f"archive/annex-one/{party}").glob(f"* - {specie}.xlsx"))
 
