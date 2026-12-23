@@ -1,8 +1,16 @@
 # Changelog
 
+
+## Download from 2026-12-23
+
+* Updated data from new GHG Data Interface at https://ghgdi.unfccc.int/ published on 4 November 2026
+* Submissions cutoff is 31 August 2026
+
+
 ## Download from 2021-07-31
 
 * Updated data, the main website does not indicate a cutoff date for included submissions.
+
 
 ## Download from 2021-04-27
 * Updated data, the main website does not indicate a cutoff date for the included submissions. In addition to some new data, older data has been revised including removal of otherwise uncategorized data from "other" subcategories and recalculation of GWP weighted data.
@@ -46,14 +54,17 @@
 * Tonga has additional data for 2006.
 * Uruguay has additional data for 2016 and 2017.
 
+
 ## Download from 2019-03-26
 
 Updated data, main website states data provided as of 1 March 2019.
 Some category names have changed slightly (capitalization, numbering scheme).
 
+
 ## Download from 2019-02-19
 
 Updated data, main website states data provided as of 31 August 2018.
+
 
 ## Download from 2018-07-02
 
@@ -80,6 +91,7 @@ Small changes in individual sectors might be missing as countries were only inve
 ### General problems
 
 * Belize: Aggregate Kyoto GHG (CATM0EL in PRIMAP-hist) data does not coincide with calculated sums for years 2003, 2006, and 2009.
+
 
 ## Download from 2018-03-26
 
