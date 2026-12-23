@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use this data, please cite it as below."
+authors:
+- family-names: "Gieseke"
+  given-names: "Robert"
+  orcid: "https://orcid.org/0000-0002-1236-5109"
+title: "UNFCCC Emissions data from the Detailed Data By Party interface"
+version: 2026-12-23
+date-released: 2026-12-23
+url: "https://github.com/openclimatedata/unfccc-detailed-data-by-party"
